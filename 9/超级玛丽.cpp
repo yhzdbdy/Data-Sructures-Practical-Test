@@ -1,61 +1,72 @@
 #include <bits/stdc++.h>
 using namespace std;
+/*
+和前面的轻轨问题是一样的
+从两边分别使用dijstra，中间枚举使用魔法的道路
+*/
+struct cmp{
+    bool operator() (pair<int, int>& a, pair<int, int>& b) {
+        return a.first > b.first;
+    }
+};
 
-using Graph = vector<vector<pair<int, long long>>>;
-const long long MAX_TIME = numeric_limits<long long>::max();
+void dijstra(vector<vector<pair<int, int>>>& graph, vector<int>& dist, int u, int n) {
+    vector<bool> S(n + 1, false);
+    dist[u] = 0;
+    priority_queue<pair<int, int>, vector<pair<int, int>>, cmp> que;
+    //起点入队
+    que.push({0, u});
 
-vector<long long> dijkstra(const Graph& graph, int source) {
-    // -1 表示当前还没有找到到达该城堡的路线。
-    vector<long long> dist(graph.size(), -1);
-    using State = pair<long long, int>;
-    priority_queue<State, vector<State>, greater<State>> que;
-    dist[source] = 0;
-    que.push({0, source});
+    while(!que.empty()) {
+        auto [Dist, u] = que.top(); que.pop();
+        if(S[u]) continue;
+        S[u] = true;
 
-    while (!que.empty()) {
-        auto [time, u] = que.top();
-        que.pop();
-        if (time != dist[u]) continue;
-
-        for (auto [v, weight] : graph[u]) {
-            if (weight > MAX_TIME - time) continue;
-            long long nextTime = time + weight;
-            if (dist[v] == -1 || nextTime < dist[v]) {
-                dist[v] = nextTime;
-                que.push({nextTime, v});
+        //更新u的邻接顶点
+        for(auto [v, weight] : graph[u]) {
+            int newDist = dist[u] + weight;
+            if(!S[v] && newDist < dist[v]) {
+                dist[v] = newDist;
+                que.push({newDist, v});
             }
         }
     }
-    return dist;
 }
-
 int main() {
     int n, s, t, m;
     cin >> n >> s >> t >> m;
-    Graph graph(n + 1);
+    vector<vector<pair<int, int>>> graph(n + 1);
+    //出发点出发
+    vector<int> distS(n + 1, INT_MAX);
+    //终点出发
+    vector<int> distT(n + 1, INT_MAX);
     for (int i = 0; i < m; ++i) {
         int a, b;
-        long long c;
+        int c;
         cin >> a >> b >> c;
         graph[a].push_back({b, c});
         graph[b].push_back({a, c});
     }
 
-    // 道路是双向的，从 t 出发算出的距离就是各城堡到 t 的距离。
-    auto fromStart = dijkstra(graph, s);
-    auto toTarget = dijkstra(graph, t);
+    dijstra(graph, distS, s, n);
+    dijstra(graph, distT, t, n);
 
-    // pair 先比较总时间，时间相同再比较施法地点的编号。
-    pair<long long, int> best = {MAX_TIME, n + 1};
-    for (int u = 1; u <= n; ++u) {
-        if (fromStart[u] == -1) continue;
-        for (const auto& road : graph[u]) {
-            int v = road.first;
-            if (toTarget[v] == -1 || toTarget[v] > MAX_TIME - fromStart[u]) continue;
-            // 在 u 施法，免费通过 u -> v，只支付两端的用时。
-            best = min(best, {fromStart[u] + toTarget[v], u});
+    int leastTime = INT_MAX;
+    int use;
+    //枚举每条边
+    for(int i = 1; i <= n; i++) {
+        for(auto [v, weight] : graph[i]) {
+            //不可抵达
+            if(distS[i] == INT_MAX || distT[v] == INT_MAX) {
+                continue;
+            }
+            if(distS[i] + distT[v] < leastTime) {
+                use = i;
+                leastTime = distS[i] + distT[v];
+            }
         }
     }
-    cout << best.first << ' ' << best.second << '\n';
+
+    cout << leastTime << " " << use;
     return 0;
 }
